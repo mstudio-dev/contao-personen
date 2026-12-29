@@ -6,106 +6,114 @@ namespace Mstudio\ContaoPersonenBundle\Controller\FrontendModule;
 
 use Contao\CoreBundle\Controller\FrontendModule\AbstractFrontendModuleController;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsFrontendModule;
-use Contao\CoreBundle\Routing\ScopeMatcher;
-use Contao\Database;
+use Contao\CoreBundle\Twig\FragmentTemplate;
 use Contao\FilesModel;
 use Contao\ModuleModel;
+use Contao\PageModel;
 use Contao\Pagination;
 use Contao\StringUtil;
-use Contao\Template;
+use Doctrine\DBAL\Connection;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-#[AsFrontendModule(category: 'person')]
-class PersonListController extends AbstractFrontendModuleController
+#[AsFrontendModule(type: 'person_list', category: 'person', template: 'frontend_module/person_list')]
+final class PersonListController extends AbstractFrontendModuleController
 {
     public function __construct(
-        private readonly ScopeMatcher $scopeMatcher,
+        private readonly Connection $connection,
     ) {
     }
 
-    protected function getResponse(Template $template, ModuleModel $model, Request $request): Response
+    protected function getResponse(FragmentTemplate $template, ModuleModel $model, Request $request): Response
     {
-        // Get selected member groups
-        $selectedGroups = StringUtil::deserialize($model->person_groups, true);
-        
-        if (empty($selectedGroups)) {
-            return new Response('');
+        $selectedGroups = array_values(array_filter(
+            array_map('intval', StringUtil::deserialize($model->person_groups, true)),
+            static fn (int $id): bool => $id > 0
+        ));
+
+        if ([] === $selectedGroups) {
+            $template->set('items', []);
+            $template->set('empty', true);
+            $template->set('pagination', '');
+
+            return $template->getResponse();
         }
 
-        // Build WHERE clause for member groups
         $groupConditions = [];
-        foreach ($selectedGroups as $groupId) {
-            $groupConditions[] = "groups LIKE '%:\"" . (int)$groupId . "\"%'";
+        $params = [];
+        foreach ($selectedGroups as $i => $groupId) {
+            $key = 'grp_' . $i;
+            $groupConditions[] = 'groups LIKE :' . $key;
+            $params[$key] = '%:"' . $groupId . '"%';
         }
-        
-        $where = '(' . implode(' OR ', $groupConditions) . ') AND disable != 1';
 
-        // Get sorting
-        $sorting = $this->getSorting($model->person_sortBy ?: 'lastname_asc');
-        
-        // Count total results
-        $db = Database::getInstance();
-        $total = $db->prepare("SELECT COUNT(*) as total FROM tl_member WHERE " . $where)
-                    ->execute()
-                    ->total;
+        $where = '(' . implode(' OR ', $groupConditions) . ") AND (disable = '' OR disable = '0' OR disable IS NULL)";
+        $orderBy = $this->getSorting((string) ($model->person_sortBy ?: 'lastname_asc'));
 
-        // Pagination
-        $perPage = (int)$model->person_perPage ?: 0;
-        $page = $request->query->getInt('page', 1);
-        $offset = 0;
-        
+        $total = (int) $this->connection->fetchOne(
+            'SELECT COUNT(*) FROM tl_member WHERE ' . $where,
+            $params
+        );
+
+        $perPage = max(0, (int) $model->person_perPage);
+        $page = max(1, $request->query->getInt('page', 1));
+        $offset = $perPage > 0 ? ($page - 1) * $perPage : 0;
+
+        $sql = 'SELECT id, firstname, lastname, academicTitle, qualification, position, profileImage '
+            . 'FROM tl_member WHERE ' . $where . ' ORDER BY ' . $orderBy;
+
         if ($perPage > 0) {
-            $offset = ($page - 1) * $perPage;
+            $sql .= sprintf(' LIMIT %d OFFSET %d', $perPage, $offset);
         }
 
-        // Get members
-        $query = "SELECT id, firstname, lastname, academicTitle, qualification, profileImage 
-                  FROM tl_member 
-                  WHERE " . $where . " 
-                  ORDER BY " . $sorting;
-        
-        if ($perPage > 0) {
-            $query .= " LIMIT " . $perPage . " OFFSET " . $offset;
-        }
-        
-        $members = $db->execute($query);
+        $rows = $this->connection->fetchAllAssociative($sql, $params);
 
-        // Prepare data
-        $items = [];
-        while ($members->next()) {
-            $item = $members->row();
-            
-            // Get profile image
-            if ($item['profileImage']) {
-                $fileModel = FilesModel::findByUuid($item['profileImage']);
-                $item['profileImagePath'] = $fileModel ? $fileModel->path : null;
+        // Zielseite für Detailansicht (jumpTo, sonst aktuelle Seite)
+        $baseDetailUrl = $request->getPathInfo();
+        if (!empty($model->jumpTo)) {
+            $targetPage = PageModel::findByPk((int) $model->jumpTo);
+            if (null !== $targetPage) {
+                $baseDetailUrl = $targetPage->getFrontendUrl();
             }
-            
-            $items[] = $item;
+        }
+        $separator = str_contains($baseDetailUrl, '?') ? '&' : '?';
+
+        $items = [];
+        foreach ($rows as $row) {
+            $profileImagePath = null;
+            if (!empty($row['profileImage'])) {
+                $fileModel = FilesModel::findByUuid($row['profileImage']);
+                $profileImagePath = $fileModel?->path;
+            }
+
+            $row['profileImagePath'] = $profileImagePath;
+            $row['detailUrl'] = $baseDetailUrl . $separator . 'show=' . (int) $row['id'];
+            $items[] = $row;
         }
 
-        $template->items = $items;
-        $template->empty = empty($items);
-
-        // Pagination
+        $paginationHtml = '';
         if ($perPage > 0 && $total > $perPage) {
-            $pagination = new Pagination($total, $perPage, 7, 'page', $template);
-            $template->pagination = $pagination->generate();
+            $pagination = new Pagination($total, $perPage, 7, 'page');
+            $paginationHtml = $pagination->generate();
         }
+
+        $template->set('items', $items);
+        $template->set('empty', [] === $items);
+        $template->set('img_size', StringUtil::deserialize($model->imgSize, true));
+        $template->set('pagination', $paginationHtml);
 
         return $template->getResponse();
     }
 
     private function getSorting(string $sortBy): string
     {
-        return match($sortBy) {
-            'lastname_desc' => 'lastname DESC',
-            'firstname_asc' => 'firstname ASC',
-            'firstname_desc' => 'firstname DESC',
+        return match ($sortBy) {
+            'lastname_desc' => 'lastname DESC, firstname DESC',
+            'firstname_asc' => 'firstname ASC, lastname ASC',
+            'firstname_desc' => 'firstname DESC, lastname DESC',
             'dateAdded_asc' => 'dateAdded ASC',
             'dateAdded_desc' => 'dateAdded DESC',
-            default => 'lastname ASC',
+            default => 'lastname ASC, firstname ASC',
         };
     }
 }

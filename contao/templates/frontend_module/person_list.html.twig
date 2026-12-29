@@ -1,0 +1,41 @@
+{% extends '@Contao/frontend_module/_base.html.twig' %}
+
+{% block content %}
+    {% if empty %}
+        <p class="person-list__empty">Keine Personen gefunden.</p>
+    {% else %}
+        <div class="person-list">
+            {% for item in items %}
+                <article class="person-card">
+                    {% if item.profileImagePath %}
+                        <div class="person-card__media">
+                            {{ figure(item.profileImagePath, img_size|default(null)) }}
+                        </div>
+                    {% endif %}
+
+                    <div class="person-card__content">
+                        <h3 class="person-card__name">
+                            {% if item.academicTitle %}{{ item.academicTitle }} {% endif %}{{ item.firstname }} {{ item.lastname }}
+                        </h3>
+
+                        {% if item.position %}
+                            <p class="person-card__position">{{ item.position }}</p>
+                        {% endif %}
+
+                        {% if item.qualification %}
+                            <p class="person-card__qualification">{{ item.qualification }}</p>
+                        {% endif %}
+
+                        <a href="{{ item.detailUrl }}" class="person-card__link">
+                            Details ansehen
+                        </a>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+
+        {% if pagination %}
+            {{ pagination|raw }}
+        {% endif %}
+    {% endif %}
+{% endblock %}
