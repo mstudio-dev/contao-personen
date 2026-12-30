@@ -13,6 +13,7 @@ use Contao\PageModel;
 use Contao\Pagination;
 use Contao\StringUtil;
 use Doctrine\DBAL\Connection;
+use Mstudio\ContaoPersonenBundle\Person\ContactData;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -39,11 +40,12 @@ final class PersonListController extends AbstractFrontendModuleController
             return $template->getResponse();
         }
 
+        // `groups` ist in MySQL 8 ein reserviertes Wort und muss maskiert werden
         $groupConditions = [];
         $params = [];
         foreach ($selectedGroups as $i => $groupId) {
             $key = 'grp_' . $i;
-            $groupConditions[] = 'groups LIKE :' . $key;
+            $groupConditions[] = '`groups` LIKE :' . $key;
             $params[$key] = '%:"' . $groupId . '"%';
         }
 
@@ -59,7 +61,14 @@ final class PersonListController extends AbstractFrontendModuleController
         $page = max(1, $request->query->getInt('page', 1));
         $offset = $perPage > 0 ? ($page - 1) * $perPage : 0;
 
-        $sql = 'SELECT id, firstname, lastname, academicTitle, qualification, position, profileImage '
+        // Nur im Modul freigegebene Kontaktfelder laden
+        $contactFields = ContactData::getEnabledFields($model->person_contactFields);
+        $columns = [
+            'id', 'firstname', 'lastname', 'academicTitle', 'qualification', 'position', 'profileImage',
+            ...$contactFields,
+        ];
+
+        $sql = 'SELECT ' . implode(', ', $columns) . ' '
             . 'FROM tl_member WHERE ' . $where . ' ORDER BY ' . $orderBy;
 
         if ($perPage > 0) {
@@ -88,6 +97,7 @@ final class PersonListController extends AbstractFrontendModuleController
 
             $row['profileImagePath'] = $profileImagePath;
             $row['detailUrl'] = $baseDetailUrl . $separator . 'show=' . (int) $row['id'];
+            $row['contact'] = ContactData::fromRow($row, $contactFields);
             $items[] = $row;
         }
 
@@ -108,6 +118,8 @@ final class PersonListController extends AbstractFrontendModuleController
     private function getSorting(string $sortBy): string
     {
         return match ($sortBy) {
+            // Personen ohne Reihenfolge (0) stehen hinter den sortierten
+            'custom' => 'personSorting = 0, personSorting ASC, lastname ASC, firstname ASC, id ASC',
             'lastname_desc' => 'lastname DESC, firstname DESC',
             'firstname_asc' => 'firstname ASC, lastname ASC',
             'firstname_desc' => 'firstname DESC, lastname DESC',

@@ -1,4 +1,5 @@
 {% extends '@Contao/frontend_module/_base.html.twig' %}
+{% use '@Contao/component/_figure.html.twig' %}
 
 {% block content %}
     {% if empty %}
@@ -9,7 +10,7 @@
                 <article class="person-card">
                     {% if item.profileImagePath %}
                         <div class="person-card__media">
-                            {{ figure(item.profileImagePath, img_size|default(null)) }}
+                            {% with {figure: figure(item.profileImagePath, img_size|default(null))} %}{{ block('figure_component') }}{% endwith %}
                         </div>
                     {% endif %}
 
@@ -25,6 +26,8 @@
                         {% if item.qualification %}
                             <p class="person-card__qualification">{{ item.qualification }}</p>
                         {% endif %}
+
+                        {{ include('@Contao/component/_person_contact.html.twig', {contact: item.contact}) }}
 
                         <a href="{{ item.detailUrl }}" class="person-card__link">
                             Details ansehen

@@ -11,6 +11,7 @@ use Contao\FilesModel;
 use Contao\ModuleModel;
 use Contao\StringUtil;
 use Doctrine\DBAL\Connection;
+use Mstudio\ContaoPersonenBundle\Person\ContactData;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -30,9 +31,26 @@ final class PersonReaderController extends AbstractFrontendModuleController
             return new Response('');
         }
 
+        // Ohne freigegebene Gruppe nichts ausgeben, sonst wäre jedes Mitglied per ?show=ID abrufbar
+        $allowedGroups = array_values(array_filter(
+            array_map('intval', StringUtil::deserialize($model->person_groups, true)),
+            static fn (int $id): bool => $id > 0
+        ));
+
+        if ([] === $allowedGroups) {
+            return new Response('');
+        }
+
+        $contactFields = ContactData::getEnabledFields($model->person_contactFields);
+
         // Bewusst explizite Spaltenliste — niemals Passwort-Hashes, 2FA-Secrets oder Privatdaten aus tl_member laden
-        $sql = 'SELECT id, firstname, lastname, academicTitle, qualification, position, '
-            . 'profileImage, heroImage, intro, vita, email, groups '
+        // Nur im Modul freigegebene Kontaktfelder laden; `groups` ist in MySQL 8 ein reserviertes Wort
+        $columns = [
+            'id', 'firstname', 'lastname', 'academicTitle', 'qualification', 'position',
+            'profileImage', 'heroImage', 'intro', 'vita', '`groups`', ...$contactFields,
+        ];
+
+        $sql = 'SELECT ' . implode(', ', $columns) . ' '
             . "FROM tl_member WHERE id = :id AND (disable = '' OR disable = '0' OR disable IS NULL)";
 
         $data = $this->connection->fetchAssociative($sql, ['id' => $personId]);
@@ -41,20 +59,15 @@ final class PersonReaderController extends AbstractFrontendModuleController
             return new Response('');
         }
 
-        // Optionaler Gruppen-Filter: verhindert, dass beliebige Mitglieder per ?show=ID abgefragt werden
-        $allowedGroups = array_values(array_filter(
-            array_map('intval', StringUtil::deserialize($model->person_groups, true)),
-            static fn (int $id): bool => $id > 0
-        ));
+        $memberGroups = array_map('intval', StringUtil::deserialize($data['groups'] ?? null, true));
 
-        if ([] !== $allowedGroups) {
-            $memberGroups = array_map('intval', StringUtil::deserialize($data['groups'] ?? null, true));
-            if ([] === array_intersect($allowedGroups, $memberGroups)) {
-                return new Response('');
-            }
+        if ([] === array_intersect($allowedGroups, $memberGroups)) {
+            return new Response('');
         }
 
         unset($data['groups']);
+
+        $data['contact'] = ContactData::fromRow($data, $contactFields);
 
         $data['profileImagePath'] = null;
         if (!empty($data['profileImage'])) {

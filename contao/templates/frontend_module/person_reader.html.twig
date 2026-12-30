@@ -1,17 +1,18 @@
 {% extends '@Contao/frontend_module/_base.html.twig' %}
+{% use '@Contao/component/_figure.html.twig' %}
 
 {% block content %}
     <article class="person-reader">
         {% if person.heroImagePath %}
             <div class="person-reader__hero">
-                {{ figure(person.heroImagePath) }}
+                {% with {figure: figure(person.heroImagePath, null)} %}{{ block('figure_component') }}{% endwith %}
             </div>
         {% endif %}
 
         <header class="person-reader__header">
             {% if person.profileImagePath %}
                 <div class="person-reader__image">
-                    {{ figure(person.profileImagePath, img_size|default(null)) }}
+                    {% with {figure: figure(person.profileImagePath, img_size|default(null))} %}{{ block('figure_component') }}{% endwith %}
                 </div>
             {% endif %}
 
@@ -43,11 +44,9 @@
             </section>
         {% endif %}
 
-        {% if person.email %}
+        {% if person.contact %}
             <div class="person-reader__contact">
-                <a href="mailto:{{ person.email }}" class="person-reader__email">
-                    {{ person.email }}
-                </a>
+                {{ include('@Contao/component/_person_contact.html.twig', {contact: person.contact}) }}
             </div>
         {% endif %}
     </article>

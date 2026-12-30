@@ -1,0 +1,20 @@
+{#
+    Kontaktdaten einer Person. Welche Felder erscheinen, legt das Modul fest
+    ("Kontaktdaten anzeigen"). Erwartet: contact
+#}
+{% if contact|default %}
+    <ul class="person-contact">
+        {% for field, item in contact %}
+            <li class="person-contact__item person-contact__item--{{ field }}">
+                <span class="person-contact__label">{{ ('tl_module.person_contactFields_options.' ~ field)|trans({}, 'contao_tl_module') }}:</span>
+                {% if field == 'email' %}
+                    <a href="{{ item.href|encode_email }}">{{ item.value|encode_email }}</a>
+                {% elseif field != 'fax' and item.href %}
+                    <a href="{{ item.href }}">{{ item.value }}</a>
+                {% else %}
+                    {{ item.value }}
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ul>
+{% endif %}
