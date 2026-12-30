@@ -1,7 +1,7 @@
 {
     "name": "mstudio/contao-personen",
     "type": "contao-bundle",
-    "description": "Personen-Verwaltung für Contao CMS",
+    "description": "Personen-Verwaltung für Contao 5.7 & 6.x mit Frontend-Modulen (Liste & Reader)",
     "license": "MIT",
     "authors": [
         {
@@ -11,8 +11,14 @@
         }
     ],
     "require": {
-        "php": "^8.1",
-        "contao/core-bundle": "^5.6"
+        "php": "^8.2",
+        "contao/core-bundle": "^5.6 || ^6.0",
+        "contao/manager-plugin": "^2.0",
+        "doctrine/dbal": "^3.6 || ^4.0",
+        "symfony/config": "^6.4 || ^7.0 || ^8.0",
+        "symfony/dependency-injection": "^6.4 || ^7.0 || ^8.0",
+        "symfony/http-foundation": "^6.4 || ^7.0 || ^8.0",
+        "symfony/http-kernel": "^6.4 || ^7.0 || ^8.0"
     },
     "autoload": {
         "psr-4": {

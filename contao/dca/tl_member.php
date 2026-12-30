@@ -27,6 +27,14 @@ $GLOBALS['TL_DCA']['tl_member']['fields']['academicTitle'] = [
 ];
 
 
+$GLOBALS['TL_DCA']['tl_member']['fields']['personSorting'] = [
+'label' => &$GLOBALS['TL_LANG']['tl_member']['personSorting'],
+'inputType' => 'text',
+'eval' => ['rgxp' => 'natural', 'maxlength' => 5, 'maxval' => 65535, 'tl_class' => 'w25'],
+'sql' => "smallint(5) unsigned NOT NULL default 0"
+];
+
+
 $GLOBALS['TL_DCA']['tl_member']['fields']['profileImage'] = [
 'label' => &$GLOBALS['TL_LANG']['tl_member']['profileImage'],
 'inputType' => 'fileTree',
@@ -82,7 +90,7 @@ $GLOBALS['TL_DCA']['tl_member']['fields']['email']['eval']['mandatory'] = false;
 PaletteManipulator::create()
 ->addLegend('extra_legend', 'personal_legend', PaletteManipulator::POSITION_AFTER)
 ->addField(['academicTitle'], 'personal_legend', PaletteManipulator::POSITION_PREPEND)
-->addField(['qualification', 'position'], 'gender', PaletteManipulator::POSITION_AFTER)
+->addField(['qualification', 'position', 'personSorting'], 'gender', PaletteManipulator::POSITION_AFTER)
 ->addField(['profileImage', 'heroImage', 'intro'], 'extra_legend', PaletteManipulator::POSITION_APPEND)
 ->addField('vita', 'intro', PaletteManipulator::POSITION_AFTER) // <--- HIER KORRIGIERT: 'vita' nach 'intro' verschoben
 ->applyToPalette('default', 'tl_member');

@@ -1,136 +1,39 @@
-# Mstudio Contao Personen
+# MSTUDiO Contao Personen
 
-Erweitert Contao CMS um eine professionelle Personen-Verwaltung mit Frontend-Modulen zur Ausgabe.
+Personen-Verwaltung für **Contao 5.7 LTS & Contao 6.x** (`^5.6 || ^6.0`) auf Basis von `tl_member` und `tl_member_group` mit modernen Twig-Frontend-Modulen (Liste & Detail-Reader).
 
 ## Funktionen
 
-- 👤 **tl_member Erweiterung** - Zusätzliche Felder für Personen
-- 📋 **Frontend-Module** - Personenliste und Detail-Reader
-- 🎯 **Mitgliedergruppen-Filter** - Kategorisierung über tl_member_group
-- 🎨 **Twig & HTML5 Templates** - Moderne, anpassbare Templates
-- 🖼️ **Bildintegration** - Profilbild und Hero-Bild
-- 📱 **Responsive** - Mobile-optimiert
-- 🔄 **Sortierung & Pagination** - Flexible Ausgabeoptionen
-
-## Systemanforderungen
-
-- PHP 8.1 oder höher
-- Contao 5.6 oder höher
+- **tl_member-Erweiterung:** Akademischer Titel, Qualifikation, Position, Reihenfolge, Profilbild, Hero-Bild, Intro und Vita.
+- **Personenliste (`person_list`):** Gruppenfilter (`tl_member_group`), Sortierung (auch nach eigener Reihenfolge), Kontaktdaten, Pagination, Bildgröße (`imgSize`) und optionale Weiterleitungsseite (`jumpTo`).
+- **Personen-Reader (`person_reader`):** Detailansicht per `?show=<ID>` mit **expliziter Spaltenauswahl** (keine Passwort-Hashes/Privatdaten) und verpflichtendem Gruppenfilter gegen unbefugte ID-Abfragen.
+- **Contao 5.7 & 6.x ready:** Symfony `AbstractBundle`, `FragmentTemplate`, Doctrine DBAL und reine Twig-Templates (`frontend_module/person_list.html.twig`, `frontend_module/person_reader.html.twig`).
 
 ## Installation
 
-### Via Composer (empfohlen)
-
 ```bash
 composer require mstudio/contao-personen
+php vendor/bin/contao-console contao:migrate
+php vendor/bin/contao-console cache:clear
 ```
 
-### Via Contao Manager
+## Module im Backend einrichten
 
-1. Suchen Sie im Contao Manager nach `mstudio/contao-personen`
-2. Installieren Sie die Erweiterung
-3. Führen Sie die Datenbankaktualisierung durch
+1. **Personenliste** (`Layout → Module → Personenliste`):
+   - Mitgliedergruppen wählen, Sortierung und Elemente pro Seite einstellen.
+   - Für eine eigene Reihenfolge die Sortierung **Eigene Reihenfolge** wählen und beim Mitglied im Feld **Reihenfolge** Zahlen eintragen (z. B. 10, 20, 30). Personen mit 0 stehen am Ende.
+   - Unter **Kontaktdaten anzeigen** festlegen, welche Angaben öffentlich erscheinen (Telefon, Mobil, Fax, E-Mail, Website). Ohne Auswahl werden keine ausgegeben.
+   - Optional unter **Weiterleitung (`jumpTo`)** die Seite mit dem Personen-Reader auswählen (sonst wird dieselbe Seite genutzt).
+   - Optional Bildgröße (`imgSize`) und eigenes Twig-Template (`customTpl`) wählen.
+2. **Personen-Reader** (`Layout → Module → Personen-Reader`):
+   - Dieselben **Mitgliedergruppen** wie in der Liste auswählen. Ohne Auswahl zeigt der Reader nichts an, damit nicht beliebige Mitglieder über `?show=<ID>` abrufbar sind.
+   - **Kontaktdaten anzeigen** wie bei der Liste.
 
-## Nutzung
+## Update von Version 1 oder 2
 
-### Backend: Personen verwalten
-
-Die Erweiterung nutzt das Contao-Standard-Modul **Mitglieder** (tl_member) und fügt folgende Felder hinzu:
-
-**Personal-Legende:**
-- Akademischer Titel (z.B. Dr., Prof.)
-- Vorname, Nachname (Standard-Felder, angepasst)
-- Qualifikation (z.B. Tierarzt, Fachtierarzt)
-- Position (z.B. Geschäftsführer, Leiter)
-
-**Extras-Legende:**
-- Profilbild (JPG, PNG, WebP)
-- Hero-Bild (Großes Bild für Detailseite)
-- Intro (Einleitungstext mit TinyMCE)
-- Vita (Lebenslauf mit TinyMCE)
-
-**Kategorisierung:**
-Nutzen Sie **Mitgliedergruppen** (tl_member_group) um Personen zu kategorisieren (z.B. "Tierärzte", "Verwaltung", "Team").
-
-### Frontend: Personen anzeigen
-
-#### 1. Personenliste-Modul
-
-**Layout → Module → Neues Modul → Personenliste**
-
-Einstellungen:
-- **Mitgliedergruppen**: Wählen Sie eine oder mehrere Gruppen aus
-- **Sortierung**: Nach Name, Vorname oder Erstellungsdatum
-- **Elemente pro Seite**: 0 = keine Pagination, > 0 = Anzahl pro Seite
-- **Template**: Standard oder eigenes Template (mod_person_list)
-
-Ausgabe:
-- Grid-Layout mit Profilbildern
-- Akademischer Titel + Name
-- Qualifikation
-- Link zur Detailseite
-
-#### 2. Personen-Reader-Modul
-
-**Layout → Module → Neues Modul → Personen-Reader**
-
-Zeigt die vollständige Detailansicht:
-- Hero-Bild (falls vorhanden)
-- Profilbild
-- Akademischer Titel + Name
-- Position und Qualifikation
-- Intro-Text
-- Vita
-- E-Mail-Adresse (falls vorhanden)
-
-**URL-Parameter:** `?show=123` (ID des Mitglieds)
-
-### Template-Anpassung
-
-Die Templates können überschrieben werden:
-
-**Twig-Templates (empfohlen):**
-- `templates/mod_person_list.html.twig`
-- `templates/mod_person_reader.html.twig`
-
-**HTML5-Templates (Fallback):**
-- `templates/mod_person_list.html5`
-- `templates/mod_person_reader.html5`
+- Jeden Personen-Reader im Backend öffnen, Mitgliedergruppen und Kontaktdaten auswählen und speichern. Ohne Gruppe bleibt die Ausgabe leer, und auch die E-Mail-Adresse erscheint erst nach Auswahl.
+- Angepasste Templates `mod_person_list` und `mod_person_reader` auf die neuen Twig-Templates unter `frontend_module/` umstellen.
 
 ## Lizenz
 
-MIT License
-
-## Autor
-
-**Markus Schnagl**  
-✉️ [mail@mstudio.de](mailto:mail@mstudio.de)  
-🌐 [mstudio.de](https://mstudio.de)
-
-## Support
-
-Bei Fragen oder Problemen können Sie:
-
-- Ein Issue auf GitHub erstellen
-- Eine E-Mail an [mail@mstudio.de](mailto:mail@mstudio.de) senden
-
-## Changelog
-
-### Version 2.0.0
-- **BREAKING**: Frontend-Module statt Auflistungs-Modul
-- PersonListController mit Mitgliedergruppen-Filter
-- PersonReaderController für Detailansicht
-- Twig-Templates (mod_person_list.html.twig, mod_person_reader.html.twig)
-- Sortierung und Pagination
-- Position-Feld hinzugefügt
-- Optimierte Backend-Darstellung (w25 für Felder)
-
-### Version 1.0.0
-- Initiales Release
-- tl_member Erweiterung mit 7 Feldern
-- PaletteManipulator Integration
-- Deutsche Übersetzung
-
----
-
-Entwickelt mit 🤖 von [mstudio](https://mstudio.de)
+MIT – © Markus Schnagl, [mstudio.de](https://mstudio.de)
